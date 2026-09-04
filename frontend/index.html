@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080d12">
+    <title>DF-C2 | Görev Kontrol Merkezi</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="c2-container">
+        <header class="top-bar panel" aria-label="Komuta durumu">
+            <a class="brand" href="index.html" aria-label="DF-C2 ana ekranı">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>
+                    <strong>DF-C2</strong>
+                    <small>OTONOM FİLO KOMUTASI</small>
+                </span>
+            </a>
+
+            <div class="mission-chip">
+                <span class="eyebrow">AKTİF GÖREV</span>
+                <strong>DF-UAS-01</strong>
+            </div>
+
+            <div class="top-stats" aria-label="Anlık sistem bilgileri">
+                <div class="stat-box">
+                    <span class="label">UTC SAATİ</span>
+                    <span class="value" id="clock">--:--:--</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">GÜVENLİ UPLINK</span>
+                    <span class="value is-success">● AES-256 AKTİF</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">BAĞLANTI</span>
+                    <span class="value is-danger" id="connection-status">ÇEVRİMDIŞI</span>
+                </div>
+                <div class="stat-box compact-stat">
+                    <span class="label">AKTİF İHA</span>
+                    <span class="value" id="uav-count">0</span>
+                </div>
+                <div class="stat-box compact-stat">
+                    <span class="label">TEHDİT</span>
+                    <span class="value is-danger" id="target-count">0</span>
+                </div>
+            </div>
+
+            <button type="button" onclick="openModal('logout')" class="btn btn-logout">Oturumu kapat</button>
+        </header>
+
+        <div class="dashboard-grid">
+            <aside class="left-panel panel" aria-label="İHA sistem durumu">
+                <div class="section-heading">
+                    <span class="section-icon">◌</span>
+                    <div>
+                        <p class="eyebrow">FİLO SAĞLIĞI</p>
+                        <h1>İHA sistem durumu</h1>
+                    </div>
+                </div>
+                <p class="section-copy">Gerçek zamanlı telemetri ve uçuşa elverişlilik verileri.</p>
+
+                <div class="readiness-card">
+                    <div class="readiness-head"><span>Sistem hazır oluşu</span><strong>İZLENİYOR</strong></div>
+                    <div class="segmented-meter" aria-label="Sistem hazır oluşu göstergesi">
+                        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                    </div>
+                </div>
+
+                <div class="panel-subtitle"><span>◉</span> Hava aracı listesi</div>
+                <div id="uav-list" class="uav-list-container" aria-live="polite">
+                    <div class="no-data">TELEMETRİ BEKLENİYOR</div>
+                </div>
+            </aside>
+
+            <main class="center-panel panel" aria-label="Operasyonel radar">
+                <div class="radar-header">
+                    <div>
+                        <p class="eyebrow">OPERASYONEL GÖRÜNÜM</p>
+                        <h2>Canlı taktik radar</h2>
+                    </div>
+                    <div class="radar-actions">
+                        <span class="simulation-state">Simülasyon <b id="sim-status">HAZIRDA</b></span>
+                        <span class="coordinate">39.9207° N&nbsp; / &nbsp;32.8541° E</span>
+                    </div>
+                </div>
+                <div class="canvas-wrapper">
+                    <div class="radar-scale radar-scale-top">N</div>
+                    <div class="radar-scale radar-scale-right">E</div>
+                    <div class="radar-scale radar-scale-bottom">S</div>
+                    <div class="radar-scale radar-scale-left">W</div>
+                    <canvas id="radarCanvas" width="1600" height="900" aria-label="Canlı İHA ve hedef radar haritası"></canvas>
+                    <div class="radar-legend" aria-label="Radar lejandı">
+                        <span><i class="legend-dot uav-dot"></i> İHA</span>
+                        <span><i class="legend-dot target-dot"></i> Hedef</span>
+                        <span><i class="legend-dot home-dot"></i> Üs</span>
+                    </div>
+                </div>
+            </main>
+
+            <aside class="right-panel panel" aria-label="Senaryo işlemleri ve sistem günlüğü">
+                <div class="section-heading section-heading-small">
+                    <span class="section-icon">⌘</span>
+                    <div>
+                        <p class="eyebrow">GÖREV VERİTABANI</p>
+                        <h2>Senaryo işlemleri</h2>
+                    </div>
+                </div>
+                <div class="db-buttons">
+                    <button type="button" onclick="openModal('create')" class="btn btn-db"><span>＋</span> Yeni senaryo</button>
+                    <button type="button" onclick="openModal('update')" class="btn btn-db"><span>↻</span> Senaryoyu güncelle</button>
+                    <button type="button" onclick="listScenarios()" class="btn btn-db"><span>☷</span> Senaryo listesi</button>
+                    <button type="button" onclick="openModal('report')" class="btn btn-db"><span>▤</span> Görev raporları</button>
+                    <button type="button" onclick="openModal('delete')" class="btn btn-db btn-danger"><span>×</span> Senaryoyu sil</button>
+                </div>
+
+                <div class="terminal-heading">
+                    <div>
+                        <p class="eyebrow">CANLI OLAY AKIŞI</p>
+                        <h2>Sistem günlüğü</h2>
+                    </div>
+                    <span class="live-indicator">CANLI</span>
+                </div>
+                <div class="terminal-container">
+                    <div id="terminal-log">SİSTEM BAŞLATILDI. TELEMETRİ BAĞLANTISI BEKLENİYOR...</div>
+                </div>
+            </aside>
+
+            <section class="bottom-panel panel" aria-label="Görev ve acil durum komutları">
+                <div class="bottom-section mission-control">
+                    <div class="control-title">
+                        <span class="section-icon">▶</span>
+                        <div><p class="eyebrow">UÇUŞ PLANI</p><h2>Görev kontrolü</h2></div>
+                    </div>
+                    <div class="control-row">
+                        <label class="sr-only" for="input-scenario-id">Senaryo kimliği</label>
+                        <input type="number" id="input-scenario-id" placeholder="Senaryo ID" class="c2-input" min="1">
+                        <button type="button" onclick="startOperation()" class="btn btn-start">Görevi başlat</button>
+                        <button type="button" onclick="stopOperation()" class="btn btn-stop">Görevi durdur</button>
+                    </div>
+                </div>
+
+                <div class="bottom-divider" aria-hidden="true"></div>
+
+                <div class="bottom-section emergency-override">
+                    <div class="control-title control-title-danger">
+                        <span class="section-icon">!</span>
+                        <div><p class="eyebrow">YETKİLİ MÜDAHALE</p><h2>Acil durum kontrolü</h2></div>
+                    </div>
+                    <div class="control-row">
+                        <label class="sr-only" for="input-iha-id">Hedef İHA kimliği</label>
+                        <input type="number" id="input-iha-id" placeholder="İHA ID" class="c2-input" min="1">
+                        <button type="button" onclick="forceRTB()" class="btn btn-warn">Eve döndür</button>
+                        <button type="button" onclick="crashIHA()" class="btn btn-danger">Uçuşu sonlandır</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <div id="db-modal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-content panel">
+            <div class="modal-header">
+                <h3 id="modal-title">VERİTABANI İŞLEMİ</h3>
+                <button type="button" onclick="closeModal()" class="btn-close" aria-label="Pencereyi kapat">×</button>
+            </div>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

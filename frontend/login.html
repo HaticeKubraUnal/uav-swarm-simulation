@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#070b0e">
+    <title>Giriş | DF-C2</title>
+    <link rel="stylesheet" href="auth.css">
+</head>
+<body class="auth-page">
+    <main class="auth-layout">
+        <section class="auth-aside" aria-label="Sistem açıklaması">
+            <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>DF-C2</strong><small>OTONOM FİLO KOMUTASI</small></span></div>
+            <div class="auth-copy"><span class="eyebrow">GÜVENLİ OPERASYON MERKEZİ</span><h1>Görev kontrolüne güvenle bağlanın.</h1><p>İHA filosu, operasyon senaryoları ve görev sonrası raporlar için yetkili komuta arayüzü.</p></div>
+            <div class="security-status">ŞİFRELİ ERİŞİM KANALI HAZIR</div>
+        </section>
+        <section class="auth-card" aria-labelledby="login-title">
+            <h2 id="login-title">Operatör girişi</h2>
+            <p>Kimlik bilgilerinizi girerek kontrol merkezine erişin.</p>
+            <div id="error-box" role="alert"></div>
+            <div class="input-group"><label for="username">Operatör kimliği</label><input type="text" id="username" placeholder="Kullanıcı adınız" autocomplete="username" autofocus></div>
+            <div class="input-group"><label for="password">Parola</label><input type="password" id="password" placeholder="Parolanız" autocomplete="current-password"></div>
+            <button type="button" onclick="login()" class="btn-start">Güvenli giriş yap</button>
+            <button type="button" onclick="window.location.href='register.html'" class="btn-start btn-register">Yeni operatör kaydı</button>
+            <p class="form-note"><span>DF-C2 //</span> Yetkisiz erişim izlenir ve kayıt altına alınır.</p>
+        </section>
+    </main>
+    <script>
+        async function login() {
+            const u = document.getElementById('username').value.trim();
+            const p = document.getElementById('password').value;
+            const errBox = document.getElementById('error-box');
+            errBox.style.display = 'none';
+            if (!u || !p) { errBox.textContent = 'Kullanıcı adı ve parola zorunludur.'; errBox.style.display = 'block'; return; }
+            try {
+                const formData = new URLSearchParams();
+                formData.append('username', u); formData.append('password', p);
+                const response = await fetch('http://127.0.0.1:8000/users/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: formData });
+                if (response.ok) { const data = await response.json(); localStorage.setItem('jwt_token', data.access_token); window.location.href = 'index.html'; }
+                else { errBox.textContent = 'Erişim reddedildi: Kimlik bilgilerinizi kontrol edin.'; errBox.style.display = 'block'; }
+            } catch (error) { errBox.textContent = 'Sunucu bağlantısı kurulamadı.'; errBox.style.display = 'block'; }
+        }
+        document.addEventListener('keydown', event => { if (event.key === 'Enter') login(); });
+    </script>
+</body>
+</html>

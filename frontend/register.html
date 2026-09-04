@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#070b0e">
+    <title>Operatör Kaydı | DF-C2</title>
+    <link rel="stylesheet" href="auth.css">
+</head>
+<body class="auth-page">
+    <main class="auth-layout">
+        <section class="auth-aside" aria-label="Sistem açıklaması">
+            <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>DF-C2</strong><small>OTONOM FİLO KOMUTASI</small></span></div>
+            <div class="auth-copy"><span class="eyebrow">YETKİLİ PERSONEL</span><h1>Yeni operatör erişimi tanımlayın.</h1><p>Oluşturulan hesap, senaryo yönetimi ve görev kontrolü işlemlerinde kullanılacaktır.</p></div>
+            <div class="security-status">KAYIT SERVİSİ ÇEVRİMİÇİ</div>
+        </section>
+        <section class="auth-card" aria-labelledby="register-title">
+            <h2 id="register-title">Operatör kaydı</h2>
+            <p>Yeni erişim bilgilerini oluşturarak sisteme katılın.</p>
+            <div id="msg-box" role="status" aria-live="polite"></div>
+            <div class="input-group"><label for="reg-username">Operatör kimliği</label><input type="text" id="reg-username" placeholder="Kullanıcı adı" autocomplete="username" autofocus></div>
+            <div class="input-group"><label for="reg-password">Parola</label><input type="password" id="reg-password" placeholder="En az 6 karakter" autocomplete="new-password" minlength="6"></div>
+            <button type="button" onclick="registerUser()" class="btn-start">Kaydı tamamla</button>
+            <button type="button" onclick="window.location.href='login.html'" class="btn-start btn-register">Giriş ekranına dön</button>
+            <p class="form-note"><span>DF-C2 //</span> Kayıt işlemi yetki politikalarına tabidir.</p>
+        </section>
+    </main>
+    <script>
+        async function registerUser() {
+            const u = document.getElementById('reg-username').value.trim();
+            const p = document.getElementById('reg-password').value;
+            const msgBox = document.getElementById('msg-box');
+            msgBox.style.display = 'none';
+            if (!u || !p) { showMsg('Lütfen tüm alanları doldurun.', 'error'); return; }
+            try {
+                const response = await fetch('http://127.0.0.1:8000/users/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u, password: p }) });
+                if (response.ok) { showMsg('Kayıt başarılı. Giriş ekranına yönlendiriliyorsunuz...', 'success'); setTimeout(() => { window.location.href = 'login.html'; }, 2000); }
+                else { const errData = await response.json(); showMsg('Hata: ' + errData.detail, 'error'); }
+            } catch (error) { showMsg('Sunucu bağlantısı kurulamadı.', 'error'); }
+        }
+        function showMsg(text, type) {
+            const msgBox = document.getElementById('msg-box'); msgBox.textContent = text;
+            if (type === 'error') { msgBox.style.color = '#ffaaa5'; msgBox.style.borderColor = '#d65b55'; msgBox.style.backgroundColor = 'rgba(255,127,120,.10)'; }
+            else { msgBox.style.color = '#a5f0bd'; msgBox.style.borderColor = '#258d58'; msgBox.style.backgroundColor = 'rgba(114,228,158,.10)'; }
+            msgBox.style.display = 'block';
+        }
+        document.addEventListener('keydown', event => { if (event.key === 'Enter') registerUser(); });
+    </script>
+</body>
+</html>
