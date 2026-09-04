@@ -1,4 +1,4 @@
-// --- GÜVENLİK DUVARI ---
+// --- ACCESS GUARD ---
 if (!localStorage.getItem("jwt_token")) { window.location.href = "login.html"; }
 
 // UTC saati
@@ -31,22 +31,22 @@ function sysLog(msg) {
 const ws = new WebSocket("ws://127.0.0.1:8000/ws/radar");
 
 ws.onopen = () => {
-    connStatusEl.textContent = "GÜVENLİ";
+    connStatusEl.textContent = "SECURE";
     connStatusEl.style.color = "#34d399";
-    sysLog("SİSTEM: Telemetri bağlantısı kuruldu.");
+    sysLog("SYSTEM: Telemetry uplink established.");
 };
 
 ws.onclose = () => {
-    connStatusEl.textContent = "ÇEVRİMDIŞI";
+    connStatusEl.textContent = "OFFLINE";
     connStatusEl.style.color = "#f87171";
-    simStatusEl.textContent = "BAĞLANTI KESİLDİ";
+    simStatusEl.textContent = "LINK LOST";
     simStatusEl.style.color = "#f87171";
-    sysLog("SİSTEM HATASI: Telemetri bağlantısı kesildi.");
+    sysLog("SYSTEM ERROR: Telemetry link severed.");
 };
 
 function renderUAVList(uavs) {
     if (!uavs || uavs.length === 0) {
-        uavListEl.innerHTML = '<div class="no-data">AKTİF HAVA ARACI YOK</div>';
+        uavListEl.innerHTML = '<div class="no-data">NO ACTIVE AIRFRAMES</div>';
         return;
     }
     
@@ -57,7 +57,7 @@ function renderUAVList(uavs) {
         else if (u.battery <= 50) batColor = "#fbbf24"; // Yellow
 
         const ammo = u.ammo !== undefined ? u.ammo : 0;
-        const stateStr = u.force_rtb ? "EVE DÖNÜŞ" : "NOMİNAL";
+        const stateStr = u.force_rtb ? "RETURN TO BASE" : "NOMINAL";
         const stateColor = u.force_rtb ? "#38bdf8" : "#94a3b8";
 
         html += `
@@ -70,7 +70,7 @@ function renderUAVList(uavs) {
                     <div class="bat-bar-fill" style="width:${Math.max(0, u.battery)}%; background-color:${batColor};"></div>
                 </div>
                 <div class="uav-stats">
-                    <span>MÜHİMMAT: ${ammo}</span>
+                    <span>PAYLOAD: ${ammo}</span>
                     <span style="color:${stateColor}">${stateStr}</span>
                 </div>
             </div>
@@ -89,7 +89,7 @@ ws.onmessage = (event) => {
     renderUAVList(uavs);
 
     if (data.is_running) {
-        simStatusEl.textContent = "AKTİF GÖREV";
+        simStatusEl.textContent = "ACTIVE ENGAGEMENT";
         simStatusEl.style.color = "#34d399"; 
         uavCountEl.textContent = uavs.length;
         targetCountEl.textContent = activeTargetsCount;
@@ -104,11 +104,11 @@ ws.onmessage = (event) => {
 
         if (!autoStopTriggered && isMissionOver) {
             autoStopTriggered = true;
-            sysLog("SİSTEM: Filo üsse döndü veya devre dışı kaldı. Görev sonlandırılıyor.");
+            sysLog("SYSTEM: Fleet returned or was destroyed. Auto-abort initiated.");
             stopOperation(data.scenario_id);
         }
     } else {
-        simStatusEl.textContent = "HAZIRDA";
+        simStatusEl.textContent = "STANDBY";
         simStatusEl.style.color = "#fbbf24"; 
         uavCountEl.textContent = "0"; 
         targetCountEl.textContent = "0"; 
@@ -120,12 +120,12 @@ ws.onmessage = (event) => {
         if (canvas.height !== data.map_height) canvas.height = data.map_height;
     }
 
-    // --- RADAR ÇİZİM ALANI ---
+    // --- RADAR DRAWING AREA ---
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const baseX = canvas.width / 2;
     const baseY = canvas.height / 2;
     
-    // Üs
+    // Headquarters
     ctx.beginPath();
     ctx.arc(baseX, baseY, 34, 0, 2 * Math.PI); 
     ctx.fillStyle = 'rgba(56, 189, 248, 0.2)'; 
@@ -135,7 +135,7 @@ ws.onmessage = (event) => {
     ctx.stroke();
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 20px Courier New';
-    ctx.fillText("ÜS", baseX - 14, baseY + 7);
+    ctx.fillText("HQ", baseX - 14, baseY + 7);
 
     if (!data.is_running) return;
 
@@ -154,9 +154,9 @@ ws.onmessage = (event) => {
         ctx.fillText("HDF-" + target.id, target.x - 31, target.y - 24);
     });
 
-    // İHA'lar
+    // UAVs
     uavs.forEach(uav => {
-        // Büyük üçgen İHA simgesi
+        // Large triangular UAV symbol
         ctx.beginPath();
         ctx.moveTo(uav.x + 28, uav.y);
         ctx.lineTo(uav.x - 19, uav.y - 20);
@@ -170,9 +170,9 @@ ws.onmessage = (event) => {
 
         ctx.fillStyle = '#94a3b8';
         ctx.font = 'bold 20px Courier New'; 
-        ctx.fillText(`İHA-${uav.id}`, uav.x + 36, uav.y + 8);
+        ctx.fillText(`UAV-${uav.id}`, uav.x + 36, uav.y + 8);
         
-        // Görüş/Sensör Alanı Çizimi (Estetik)
+        // Sensor coverage area
         ctx.beginPath();
         ctx.arc(uav.x, uav.y, 78, 0, 2 * Math.PI);
         ctx.strokeStyle = 'rgba(52, 211, 153, 0.15)';
@@ -180,7 +180,7 @@ ws.onmessage = (event) => {
     });
 };
 
-// --- API VE MODAL FONKSİYONLARI ---
+// --- API AND MODAL FUNCTIONS ---
 
 async function startOperation() {
     autoStopTriggered = false; 
@@ -466,10 +466,10 @@ async function fetchAndShowReport(overrideId = null) {
             let html = `<div style="max-height: 400px; overflow-y: auto;">`;
             reports.forEach(rep => {
                 html += `
-                <div style="margin-bottom: 15px; border: 1px solid var(--panel-border); background: rgba(0,0,0,0.2); padding: 15px; border-radius: 4px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                        <h4 style="color:#e2e8f0; margin: 0; font-size:1rem; font-weight:normal;">LOG IDENTIFIER #${rep.id}</h4>
-                        <button onclick="openModal('confirm-delete-report', ${rep.id}, ${scenarioId})" class="btn btn-danger" style="font-size:0.65rem;">PURGE</button>
+                <div class="report-entry">
+                    <div class="report-entry-header">
+                        <h4 class="report-entry-title">LOG IDENTIFIER #${rep.id}</h4>
+                        <button onclick="openModal('confirm-delete-report', ${rep.id}, ${scenarioId})" class="btn btn-danger btn-compact">PURGE</button>
                     </div>
                     <table class="db-table">
                         <tr><td>HOSTILES NEUTRALIZED</td><td style="color:#34d399;">${rep.destroyed_targets}</td></tr>
