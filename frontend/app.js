@@ -127,15 +127,15 @@ ws.onmessage = (event) => {
     
     // Üs
     ctx.beginPath();
-    ctx.arc(baseX, baseY, 15, 0, 2 * Math.PI); 
+    ctx.arc(baseX, baseY, 34, 0, 2 * Math.PI); 
     ctx.fillStyle = 'rgba(56, 189, 248, 0.2)'; 
     ctx.fill();
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 2;
     ctx.strokeStyle = '#38bdf8';
     ctx.stroke();
     ctx.fillStyle = '#e2e8f0';
-    ctx.font = '10px Courier New';
-    ctx.fillText("ÜS", baseX - 6, baseY + 4);
+    ctx.font = 'bold 20px Courier New';
+    ctx.fillText("ÜS", baseX - 14, baseY + 7);
 
     if (!data.is_running) return;
 
@@ -144,34 +144,37 @@ ws.onmessage = (event) => {
         if (!target.is_active) return; 
         if (target.is_critical) {
             ctx.strokeStyle = '#fbbf24'; 
-            ctx.lineWidth = 1;
-            ctx.strokeRect(target.x - 12, target.y - 12, 24, 24); 
+            ctx.lineWidth = 2;
+            ctx.strokeRect(target.x - 30, target.y - 30, 60, 60); 
         }
         ctx.fillStyle = '#f87171'; 
-        ctx.fillRect(target.x - 6, target.y - 6, 12, 12); 
+        ctx.fillRect(target.x - 15, target.y - 15, 30, 30); 
         ctx.fillStyle = '#cbd5e1';
-        ctx.font = '10px Courier New';
-        ctx.fillText("HDF-" + target.id, target.x - 14, target.y - 10);
+        ctx.font = 'bold 20px Courier New';
+        ctx.fillText("HDF-" + target.id, target.x - 31, target.y - 24);
     });
 
     // İHA'lar
     uavs.forEach(uav => {
-        // İHA İkonu (Üçgen vari)
+        // Büyük üçgen İHA simgesi
         ctx.beginPath();
-        ctx.arc(uav.x, uav.y, 4, 0, 2 * Math.PI); 
+        ctx.moveTo(uav.x + 28, uav.y);
+        ctx.lineTo(uav.x - 19, uav.y - 20);
+        ctx.lineTo(uav.x - 19, uav.y + 20);
+        ctx.closePath();
         ctx.fillStyle = '#34d399'; 
         ctx.fill();
         ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 2;
         ctx.stroke();
 
         ctx.fillStyle = '#94a3b8';
-        ctx.font = '10px Courier New'; 
-        ctx.fillText(`İHA-${uav.id}`, uav.x + 8, uav.y + 3);
+        ctx.font = 'bold 20px Courier New'; 
+        ctx.fillText(`İHA-${uav.id}`, uav.x + 36, uav.y + 8);
         
         // Görüş/Sensör Alanı Çizimi (Estetik)
         ctx.beginPath();
-        ctx.arc(uav.x, uav.y, 25, 0, 2 * Math.PI);
+        ctx.arc(uav.x, uav.y, 78, 0, 2 * Math.PI);
         ctx.strokeStyle = 'rgba(52, 211, 153, 0.15)';
         ctx.stroke();
     });
