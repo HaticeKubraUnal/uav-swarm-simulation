@@ -52,9 +52,9 @@ function renderUAVList(uavs) {
     
     let html = '';
     uavs.forEach(u => {
-        let batColor = "#34d399"; // Green
-        if (u.battery <= 20) batColor = "#f87171"; // Red
-        else if (u.battery <= 50) batColor = "#fbbf24"; // Yellow
+        let batColor = "#34d399"; 
+        if (u.battery <= 20) batColor = "#f87171"; 
+        else if (u.battery <= 50) batColor = "#fbbf24"; 
 
         const ammo = u.ammo !== undefined ? u.ammo : 0;
         const stateStr = u.force_rtb ? "RETURN TO BASE" : "NOMINAL";
@@ -120,12 +120,10 @@ ws.onmessage = (event) => {
         if (canvas.height !== data.map_height) canvas.height = data.map_height;
     }
 
-    // --- RADAR DRAWING AREA ---
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const baseX = canvas.width / 2;
     const baseY = canvas.height / 2;
     
-    // Headquarters
     ctx.beginPath();
     ctx.arc(baseX, baseY, 34, 0, 2 * Math.PI); 
     ctx.fillStyle = 'rgba(56, 189, 248, 0.2)'; 
@@ -139,7 +137,6 @@ ws.onmessage = (event) => {
 
     if (!data.is_running) return;
 
-    // Hedefler
     targets.forEach(target => {
         if (!target.is_active) return; 
         if (target.is_critical) {
@@ -154,9 +151,7 @@ ws.onmessage = (event) => {
         ctx.fillText("HDF-" + target.id, target.x - 31, target.y - 24);
     });
 
-    // UAVs
     uavs.forEach(uav => {
-        // Large triangular UAV symbol
         ctx.beginPath();
         ctx.moveTo(uav.x + 28, uav.y);
         ctx.lineTo(uav.x - 19, uav.y - 20);
@@ -172,7 +167,6 @@ ws.onmessage = (event) => {
         ctx.font = 'bold 20px Courier New'; 
         ctx.fillText(`UAV-${uav.id}`, uav.x + 36, uav.y + 8);
         
-        // Sensor coverage area
         ctx.beginPath();
         ctx.arc(uav.x, uav.y, 78, 0, 2 * Math.PI);
         ctx.strokeStyle = 'rgba(52, 211, 153, 0.15)';
@@ -215,7 +209,7 @@ async function stopOperation(autoId = null) {
             const modal = document.getElementById('db-modal');
             document.getElementById('modal-title').textContent = "AAR: AFTER ACTION REPORT";
             document.getElementById('modal-body').innerHTML = `
-                <table class="db-table">
+                <table class="db-table" style="width: 100%;">
                     <tr><th style="color:#38bdf8;">METRIC</th><th style="color:#38bdf8;">VALUE</th></tr>
                     <tr><td>HOSTILES NEUTRALIZED</td><td style="color:#34d399; font-weight:bold;">${rep.destroyed_targets}</td></tr>
                     <tr><td>HOSTILES REMAINING</td><td style="color:#fbbf24; font-weight:bold;">${rep.remaining_targets}</td></tr>
@@ -413,7 +407,7 @@ async function listScenarios() {
             if (scenarios.length === 0) {
                 document.getElementById('modal-body').innerHTML = "<p style='color:#94a3b8;'>NO RECORDS FOUND.</p>";
             } else {
-                let html = `<table class="db-table"><tr><th>ID</th><th>DESIGNATION</th><th>UAV</th><th>TGT</th><th>AUTHOR</th><th>EDITOR</th></tr>`;
+                let html = `<table class="db-table" style="width:100%;"><tr><th>ID</th><th>DESIGNATION</th><th>UAV</th><th>TGT</th><th>AUTHOR</th><th>EDITOR</th></tr>`;
                 scenarios.forEach(s => {
                     const updater = s.last_updated_by ? s.last_updated_by : "N/A";
                     html += `<tr><td>${s.id}</td><td>${s.name}</td><td>${s.iha_count}</td><td>${s.target_count}</td><td style="color:#cbd5e1;">${s.creator_username || "SYS"}</td><td style="color:#cbd5e1;">${updater}</td></tr>`;
@@ -463,22 +457,25 @@ async function fetchAndShowReport(overrideId = null) {
             const modal = document.getElementById('db-modal');
             document.getElementById('modal-title').textContent = `DB: AAR LOGS FOR SCENARIO ${scenarioId}`;
             
-            let html = `<div style="max-height: 400px; overflow-y: auto;">`;
+            // max-height eklendi ve buton izolasyonu sağlandı
+            let html = `<div style="max-height: 55vh; overflow-y: auto; padding-right: 15px; display: flex; flex-direction: column; gap: 20px;">`;
             reports.forEach(rep => {
                 html += `
-                <div class="report-entry">
-                    <div class="report-entry-header">
-                        <h4 class="report-entry-title">LOG IDENTIFIER #${rep.id}</h4>
-                        <button onclick="openModal('confirm-delete-report', ${rep.id}, ${scenarioId})" class="btn btn-danger btn-compact">PURGE</button>
+                <div class="report-entry" style="margin: 0; padding: 20px; border: 1px solid var(--panel-border); border-radius: 11px; background: rgba(0, 0, 0, .2);">
+                    
+                    <div class="report-entry-header" style="display: flex; flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: nowrap; margin-bottom: 20px;">
+                        <h4 class="report-entry-title" style="margin: 0; font-size: 1.15rem; color: var(--text); font-weight: 600;">LOG IDENTIFIER #${rep.id}</h4>
+                        <button onclick="openModal('confirm-delete-report', ${rep.id}, ${scenarioId})" style="flex-shrink: 0; min-height: 32px; padding: 6px 14px; border-radius: 6px; font-size: 0.75rem; letter-spacing: 0.08em; font-weight: bold; background: rgba(255, 127, 120, 0.1); color: #ffaaa5; border: 1px solid rgba(255, 127, 120, 0.42); cursor: pointer; text-transform: uppercase;">PURGE</button>
                     </div>
-                    <table class="db-table">
-                        <tr><td>HOSTILES NEUTRALIZED</td><td style="color:#34d399;">${rep.destroyed_targets}</td></tr>
-                        <tr><td>HOSTILES REMAINING</td><td style="color:#fbbf24;">${rep.remaining_targets}</td></tr>
-                        <tr><td>AIRFRAMES LOST</td><td style="color:#f87171;">${rep.crashed_uavs}</td></tr>
-                        <tr><td>AIRFRAMES RTB</td><td style="color:#38bdf8;">${rep.rtb_uavs}</td></tr>
-                        <tr><td>PAYLOAD EXPENDED</td><td style="color:#cbd5e1;">${rep.total_ammo_used}</td></tr>
-                        <tr><td>DISTANCE TRAVELED</td><td style="color:#cbd5e1;">${rep.total_distance.toLocaleString('en-US')}</td></tr>
-                        <tr><td>MISSION DURATION</td><td style="color:#cbd5e1;">${rep.mission_duration_seconds}s</td></tr>
+
+                    <table class="db-table" style="width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 8px;">
+                        <tr><td style="padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);">HOSTILES NEUTRALIZED</td><td style="color:#34d399; padding: 12px; border-bottom: 1px solid var(--line);">${rep.destroyed_targets}</td></tr>
+                        <tr><td style="padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);">HOSTILES REMAINING</td><td style="color:#fbbf24; padding: 12px; border-bottom: 1px solid var(--line);">${rep.remaining_targets}</td></tr>
+                        <tr><td style="padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);">AIRFRAMES LOST</td><td style="color:#f87171; padding: 12px; border-bottom: 1px solid var(--line);">${rep.crashed_uavs}</td></tr>
+                        <tr><td style="padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);">AIRFRAMES RTB</td><td style="color:#38bdf8; padding: 12px; border-bottom: 1px solid var(--line);">${rep.rtb_uavs}</td></tr>
+                        <tr><td style="padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);">PAYLOAD EXPENDED</td><td style="color:var(--text-soft); padding: 12px; border-bottom: 1px solid var(--line);">${rep.total_ammo_used}</td></tr>
+                        <tr><td style="padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);">DISTANCE TRAVELED</td><td style="color:var(--text-soft); padding: 12px; border-bottom: 1px solid var(--line);">${rep.total_distance.toLocaleString('en-US')}</td></tr>
+                        <tr><td style="padding: 12px; border-right: 1px solid var(--line);">MISSION DURATION</td><td style="color:var(--text-soft); padding: 12px;">${rep.mission_duration_seconds}s</td></tr>
                     </table>
                 </div>`;
             });
