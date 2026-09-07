@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware # YENİ EKLENDİ: CORS İzni
 from app.db.database import create_db_and_tables
 from app.models.user import User
-from app.models.scenario import Scenario, SimulationLog
+from app.models.scenario import Scenario
 from app.routers.scenario_router import router as scenario_router  # Yazdığımız senaryo router'ını içeri aktarıyoruz
 from app.routers.user_router import router as user_router  # Yazdığımız user router'ını içeri aktarıyoruz
 from app.routers import ws_router
