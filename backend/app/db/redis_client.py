@@ -2,7 +2,7 @@ import json
 from redis.asyncio import Redis
 
 # Docker üzerinde 6379 portunda çalışan Redis sunucusuna asenkron bağlantı
-redis_client = Redis(host="localhost", port=6379, db=0, decode_responses=True)
+redis_client = Redis(host="redis", port=6379, db=0, decode_responses=True)
 
 async def set_sim_state(scenario_id: int, state_dict: dict):
     """Anlık telemetri verisini (Python sözlüğünü) JSON formatında Redis'e yazar."""
