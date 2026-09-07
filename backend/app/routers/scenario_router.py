@@ -6,12 +6,13 @@ from app.core.security import get_current_user
 from app.models.scenario import Scenario, MissionReport
 from app.schemas.scenario import ScenarioCreate, ScenarioUpdate
 from sqlalchemy import text
+
+from app.db.redis_client import get_sim_state
 from app.services.simulation_service import (
     initialize_simulation, 
     simulation_loop, 
     stop_simulation, 
     delete_simulation_state,
-    active_simulations,
     force_iha_rtb,
     drop_iha_from_simulation
 )
@@ -64,7 +65,7 @@ async def start_scenario(scenario_id: int, db: Session = Depends(get_session), c
         raise HTTPException(status_code=404, detail="Senaryo bulunamadı")   # Öyle bir id'de senaryo yoksa hata verir.
 
     # Kullanıcının girdiği bilgileri simulation_service kısmında yazdığımız initialize_simulation fonksiyonuna gönderip bir paket oluşturur.
-    initial_state = initialize_simulation(
+    initial_state = await initialize_simulation(
         scenario_id=scenario.id,
         iha_count=scenario.iha_count,
         target_count=scenario.target_count,
@@ -81,7 +82,7 @@ async def start_scenario(scenario_id: int, db: Session = Depends(get_session), c
 # 3. Senaryo Durdurma
 @router.post("/{scenario_id}/stop")
 async def stop_scenario(scenario_id: int, session: Session = Depends(get_session)):
-    report_data = stop_simulation(scenario_id)
+    report_data = await stop_simulation(scenario_id)
     if not report_data:
         raise HTTPException(status_code=404, detail="Aktif simülasyon bulunamadı.")
     
@@ -118,12 +119,15 @@ def update_scenario(scenario_id: int, scenario_in: ScenarioUpdate, db: Session =
 
 # 5. Senaryo Silme
 @router.delete("/{scenario_id}")
-def delete_scenario(scenario_id: int, session: Session = Depends(get_session)):
+async def delete_scenario(scenario_id: int, session: Session = Depends(get_session)):
     # 1. Önce silinecek senaryoyu bul
     scenario = session.get(Scenario, scenario_id)
     if not scenario:
         raise HTTPException(status_code=404, detail="Senaryo bulunamadı")
     
+    # <--- YENİ EKLENDİ (REDIS): Redis'ten de silmesi için delete_simulation_state eklendi
+    await delete_simulation_state(scenario_id)
+
     # 2. POSTGRESQL GÜVENLİĞİ AŞIMI: 
     # Senaryoya ait eski görev raporları varsa onları temizle ki hata vermesin
     session.execute(text("DELETE FROM missionreport WHERE scenario_id = :sid"), {"sid": scenario_id})
@@ -140,17 +144,17 @@ def delete_scenario(scenario_id: int, session: Session = Depends(get_session)):
 
 # 6. Canlı Telemetriyi Oku - Debugging
 @router.get("/{scenario_id}/state")
-def get_live_state(scenario_id: int, current_user: dict = Depends(get_current_user)):
-    state = active_simulations.get(scenario_id)
+async def get_live_state(scenario_id: int, current_user: dict = Depends(get_current_user)):
+    state = await get_sim_state(scenario_id)
     if not state:
-        raise HTTPException(status_code=404, detail="Simülasyon aktif değil veya RAM'de bulunamadı.")
+        raise HTTPException(status_code=404, detail="Simülasyon aktif değil veya Redis'te bulunamadı.")
     return state
 
 
 # 7. Canlı Uçuşta Görev İptali (Manuel RTB)
 @router.patch("/{scenario_id}/ihalar/{iha_id}/rtb")
-def abort_mission(scenario_id: int, iha_id: int, current_user: dict = Depends(get_current_user)):
-    success = force_iha_rtb(scenario_id, iha_id)
+async def abort_mission(scenario_id: int, iha_id: int, current_user: dict = Depends(get_current_user)):
+    success = await force_iha_rtb(scenario_id, iha_id)
     if not success:
         raise HTTPException(status_code=404, detail="Simülasyon veya belirtilen İHA bulunamadı.")
     return {"message": f"İHA {iha_id} için görev iptal edildi, üsse dönüyor."}
@@ -158,8 +162,8 @@ def abort_mission(scenario_id: int, iha_id: int, current_user: dict = Depends(ge
 
 # 8. Canlı Uçuşta İHA Düşürme (Kaza/Vurulma)
 @router.delete("/{scenario_id}/ihalar/{iha_id}/crash")
-def crash_iha(scenario_id: int, iha_id: int, current_user: dict = Depends(get_current_user)):
-    success = drop_iha_from_simulation(scenario_id, iha_id)
+async def crash_iha(scenario_id: int, iha_id: int, current_user: dict = Depends(get_current_user)):
+    success = await drop_iha_from_simulation(scenario_id, iha_id)
     if not success:
         raise HTTPException(status_code=404, detail="Simülasyon veya belirtilen İHA bulunamadı.")
     return {"message": f"İHA {iha_id} vuruldu/düştü ve radardan silindi."}

@@ -1,14 +1,17 @@
 import math
 import random
 import asyncio
-import time # YENİ: Süre hesaplaması için eklendi
+import time
 from typing import Dict, Any
+
+from app.db.redis_client import get_sim_state, set_sim_state, delete_sim_state # REDIS
+
 
 # 1. GEÇİCİ HAFIZA (State Management) ----------------------------------------------------------------------------
 
 # RAM üzerindeki veritabanımızdır
 # Yapısı: { senaryo_id: {"is_running": bool, "ihalar": [...], "targets": [...]} }
-active_simulations: Dict[int, Dict[str, Any]] = {} # DAHA SONRA BU SATIRI SİLİP REDİSE BAĞLAYACAĞIZ.
+# active_simulations: Dict[int, Dict[str, Any]] = {} # <--- Bu satır tamamen kaldırıldı. Artık RAM yerine Redis kullanıyoruz.
 
 
 # 2. MATEMATİK VE HESAPLAMA MOTORU -------------------------------------------------------------------------------
@@ -20,7 +23,7 @@ def calculate_distance(x1: float, y1: float, x2: float, y2: float) -> float:
 
 
 # Simülasyonu başlatır
-def initialize_simulation(scenario_id: int, iha_count: int, target_count: int, map_w: int, map_h: int):
+async def initialize_simulation(scenario_id: int, iha_count: int, target_count: int, map_w: int, map_h: int):
     
     # Dışarıdan ne gelirse gelsin, haritayı KESİNLİKLE 1600x900'e sabitliyoruz.
     # Böylece Radar ile Python hesaplamaları %100 uyumlu olacak.
@@ -31,14 +34,14 @@ def initialize_simulation(scenario_id: int, iha_count: int, target_count: int, m
     ihalar = []
     for i in range(iha_count):   # Mesela iha_count 3 gelirse döngü 0,1,2 için 3 defa çalışır.
         ihalar.append({          # Her yeni döngüde yeni İHA verisini alıp listemizin en sonuna yazar.
-            "id": i + 1,                             # burası sayesinde ihalara sırayla 1,2,3 id numaralarını verdik.
+            "id": i + 1,                                     # burası sayesinde ihalara sırayla 1,2,3 id numaralarını verdik.
             "x": random.uniform(100, map_w - 100),   # Haritanın tam genişliğine güvenlice yayıl
             "y": random.uniform(100, map_h - 100),   # Haritanın tam yüksekliğine güvenlice yayıl
-            "battery": 100.0,                        # Başlangıç bataryası %100
-            "force_rtb": False,                      # Operatörün manuel geri çağırma (RTB) şalteri
-            "damage": 60,                            # ihanın vurduğu hasar
-            "ammo": 4,                               # 4 adet füze taşıyor
-            "last_hit_id": None                      # Son vurduğu hedefin hafıza kaydı
+            "battery": 100.0,                                # Başlangıç bataryası %100
+            "force_rtb": False,                              # Operatörün manuel geri çağırma (RTB) şalteri
+            "damage": 60,                                    # ihanın vurduğu hasar
+            "ammo": 4,                                       # 4 adet füze taşıyor
+            "last_hit_id": None                              # Son vurduğu hedefin hafıza kaydı
         })
 
     # 2. HEDEF LİSTESİ
@@ -58,7 +61,7 @@ def initialize_simulation(scenario_id: int, iha_count: int, target_count: int, m
 
     # RAM de tutulma yeri (veriler oluşturduğumuz dict'te tutuluyor)
     # İHA ve hedef bilgisi içeren listeler tek bir pakette toplanıyor ve diğer senaryolarla karışmaması için üzerine id numarası yazılıyor.
-    active_simulations[scenario_id] = {
+    state_dict = { # <--- YENİ EKLENDİ (REDIS): active_simulations sözlüğü yerine geçici bir Python sözlüğü oluşturduk.
         "scenario_id": scenario_id,
         "is_running": True,
         "map_width": map_w,
@@ -78,20 +81,23 @@ def initialize_simulation(scenario_id: int, iha_count: int, target_count: int, m
         }
     }
     
-    return active_simulations[scenario_id] # Oluşturduğumuz devasa koordinat paketini gösterir.
+    await set_sim_state(scenario_id, state_dict) # <--- YENİ EKLENDİ (REDIS): Oluşturulan paketi RAM yerine doğrudan Redis'e yazıyoruz.
+    return state_dict # Oluşturduğumuz devasa koordinat paketini gösterir.
 
 
 # 3. ASENKRON SİMÜLASYON DÖNGÜSÜ -------------------------------------------------------------------------------
 
 async def simulation_loop(scenario_id: int): 
-    state = active_simulations.get(scenario_id) 
-    if not state:   
-        return  # Senaryo yoksa işlemi iptal ediyoruz
+    # state kontrolü, while döngüsünün içine alındı çünkü veri artık RAM'den değil Redis'ten gelecek.
 
     speed = 15.0          # FPS=10 -> Motor 1 saniyede 10 defa çalışır demek. speed=15.0 -> o 10 kareden bir tanesinde attığı adımın büyüklüğüdür.
     battery_drain = 0.5   # Her adımda bataryası 0.5 azalır.
 
-    while state.get("is_running"):  # Simülasyona durana kadar çalışır
+    while True:
+        
+        state = await get_sim_state(scenario_id) # Her 0.1 saniyede güncel durumu Redis'ten çekiyoruz.
+        if not state or not state.get("is_running"): # Senaryo yoksa işlemi iptal ediyoruz
+            break
 
         # Tam ortaya üssü kurar
         base_x = state.get("map_width", 1600) / 2
@@ -181,6 +187,7 @@ async def simulation_loop(scenario_id: int):
                 iha["battery"] -= battery_drain  
                 state["metrics"]["total_distance"] += speed
 
+        await set_sim_state(scenario_id, state) # Her adımın sonunda güncel hesaplamayı Redis'e kaydediyoruz.
         await asyncio.sleep(0.1)   # Simülasyonun 10 FPS çalışmasını sağlar.
         # Mesela 2 yapsaydık; ihalar saniyede 1 kez hareket edeceği için radarda atlayarak ilerlerdi.
         
@@ -188,13 +195,15 @@ async def simulation_loop(scenario_id: int):
 # 4. ACİL DURUM PROTOKOLLERİ ---------------------------------------------------------------------------------
 
 # Simülasyonu durdurur
-def stop_simulation(scenario_id: int) -> dict:
-    state = active_simulations.get(scenario_id)
-    if state and state.get("is_running"):         # Simülasyon varsa ve aktifse gir
-        state["is_running"] = False               # Durdur
+async def stop_simulation(scenario_id: int) -> dict:
+    state = await get_sim_state(scenario_id)            # RAM yerine Redis'ten okur
+
+    if state and state.get("is_running"):               # Simülasyon varsa ve aktifse girer
+        state["is_running"] = False                     # Durdurur
+        await set_sim_state(scenario_id, state)         # Durdurulduğunu Redis'e kaydet
 
         metrics = state["metrics"]                      # metrics paketini getir
-        duration = time.time() - metrics["start_time"]  # Toplam çalışma zamanını hesapla
+        duration = time.time() - metrics["start_time"]  # Toplam çalışma zamanını hesaplar
 
         # state'in içindeki target'lara tek tek bak ve aktif olanlara bak. 
         # Bu koşulu sağlayanlara 1 ver ve hepsini topla. Böylece Kalan hedef sayısını buluruz.
@@ -215,15 +224,15 @@ def stop_simulation(scenario_id: int) -> dict:
 
 
 # Simülasyonu siler
-def delete_simulation_state(scenario_id: int):
-    stop_simulation(scenario_id)                # Simülasyon Durdurulmadan senaryo silinmeye çalışıldıysa önce gidip motoru durdurur.
-    if scenario_id in active_simulations:       # Çalışması durdurulmuş senaryoyu bulur
-        active_simulations.pop(scenario_id)     # Siler
+async def delete_simulation_state(scenario_id: int):
+    await stop_simulation(scenario_id)                  # Simülasyon Durdurulmadan senaryo silinmeye çalışıldıysa önce gidip motoru durdurur.
+    await delete_sim_state(scenario_id)                 # Çalışması durdurulmuş senaryoyu Redis'ten tamamen siler
 
 
 # Belirli bir İha'yı siler (Manuel Kaza/Düşürme)
-def drop_iha_from_simulation(scenario_id: int, iha_id: int) -> bool:    # Hangi senaryoda hangi ihanın vurulacağını belirler
-    state = active_simulations.get(scenario_id)             # Doğru senaryoyu bulup state değişkenine yazar.
+async def drop_iha_from_simulation(scenario_id: int, iha_id: int) -> bool:      # Hangi senaryoda hangi ihanın vurulacağını belirler
+    state = await get_sim_state(scenario_id)                                    # Doğru senaryoyu bulup state değişkenine yazar (REDIS)
+
     if not state or not state.get("is_running"):            # Senaryo yoksa yada durduruşmuşsa
         return False                                        # Hata verir
         
@@ -231,22 +240,24 @@ def drop_iha_from_simulation(scenario_id: int, iha_id: int) -> bool:    # Hangi 
         if iha["id"] == iha_id:                             # gönderilen ihanın id'si bizim listemizdekilerden herhangi biri ile eşleşiyorsa if'e girer
             state["ihalar"].pop(index)                      # O indexteki iha'yı siler
             state["metrics"]["crashed_uavs"] += 1           # Düşen/kaybolan iha'yı metrics ksımımıza yazar (1 ekler) ve işlem true döner.
+            await set_sim_state(scenario_id, state)         # Düşme olayını Redis'e kaydet
             return True
             
     return False        # Tüm ihaları taradıktan sonra o id'ye sahip bir iha bulamazsa False döner.
 
 
 # Manuel geri çağırma - RTB
-def force_iha_rtb(scenario_id: int, iha_id: int) -> bool:   # Üsttekinin aynısı
-    state = active_simulations.get(scenario_id)
+async def force_iha_rtb(scenario_id: int, iha_id: int) -> bool:   # Üsttekinin aynısı
+    state = await get_sim_state(scenario_id)
     if not state or not state.get("is_running"):
         return False
 
-    for iha in state.get("ihalar", []):             # ihalar paketindeki tüm ihaları tarar.
-        if iha["id"] == iha_id:                     # Gelen id 'de bir iha varsa girer
+    for iha in state.get("ihalar", []):                     # ihalar paketindeki tüm ihaları tarar.
+        if iha["id"] == iha_id:                             # Gelen id 'de bir iha varsa girer
 
-            if not iha.get("force_rtb"):            # İha zaten RTB modundaysa girmez.
-                iha["force_rtb"] = True             # Değilse, RTB moduna alınır.
-                state["metrics"]["rtb_uavs"] += 1   # Üsse dönen iha sayısı 1 artar.
-            return True                             # İstenen iha bulunup üsse döndüğü için True döner.
-    return False                # İstenen id'de bir iha bulunamadıysa False döner.
+            if not iha.get("force_rtb"):                    # İha zaten RTB modundaysa girmez.
+                iha["force_rtb"] = True                     # Değilse, RTB moduna alınır.
+                state["metrics"]["rtb_uavs"] += 1           # Üsse dönen iha sayısı 1 artar.
+                await set_sim_state(scenario_id, state)     # Geri çağırma olayını Redis'e kaydet
+            return True                                     # İstenen iha bulunup üsse döndüğü için True döner.
+    return False         # İstenen id'de bir iha bulunamadıysa False döner.
