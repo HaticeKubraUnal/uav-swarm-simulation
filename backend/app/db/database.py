@@ -23,3 +23,7 @@ def create_db_and_tables():
 def get_session():
     with Session(engine) as session:
         yield session
+# Session açıldığında, PostgreSQL arka planda bir not defteri oluşturur. 
+# Yaptığın tüm işlemler o an için asıl veritabanına değil, sadece bu sanal deftere yazılır.
+# Eğer kod hata vermezse, bu defterdeki tüm değişiklikler asıl veritabanına tek bir paket halinde, kalıcı olarak işlenir.
+# Eğer kodda bir çökme veya hata yaşanırsa, PostgreSQL "Bu işlem yarım kaldı" diyerek o geçici defteri siler.

@@ -4,17 +4,10 @@ import asyncio
 import time
 from typing import Dict, Any
 
-from app.db.redis_client import get_sim_state, set_sim_state, delete_sim_state # REDIS
+from app.db.redis_client import get_sim_state, set_sim_state, delete_sim_state
 
 
-# 1. GEÇİCİ HAFIZA (State Management) ----------------------------------------------------------------------------
-
-# RAM üzerindeki veritabanımızdır
-# Yapısı: { senaryo_id: {"is_running": bool, "ihalar": [...], "targets": [...]} }
-# active_simulations: Dict[int, Dict[str, Any]] = {} # <--- Bu satır tamamen kaldırıldı. Artık RAM yerine Redis kullanıyoruz.
-
-
-# 2. MATEMATİK VE HESAPLAMA MOTORU -------------------------------------------------------------------------------
+# 1. MATEMATİK VE HESAPLAMA MOTORU -------------------------------------------------------------------------------
 
 # İHA'nın kendine en yakın hedefi bulması için tüm hedeflerle olan uzaklığını hesaplarız.
 def calculate_distance(x1: float, y1: float, x2: float, y2: float) -> float:    
@@ -34,14 +27,14 @@ async def initialize_simulation(scenario_id: int, iha_count: int, target_count: 
     ihalar = []
     for i in range(iha_count):   # Mesela iha_count 3 gelirse döngü 0,1,2 için 3 defa çalışır.
         ihalar.append({          # Her yeni döngüde yeni İHA verisini alıp listemizin en sonuna yazar.
-            "id": i + 1,                                     # burası sayesinde ihalara sırayla 1,2,3 id numaralarını verdik.
-            "x": random.uniform(100, map_w - 100),   # Haritanın tam genişliğine güvenlice yayıl
-            "y": random.uniform(100, map_h - 100),   # Haritanın tam yüksekliğine güvenlice yayıl
-            "battery": 100.0,                                # Başlangıç bataryası %100
-            "force_rtb": False,                              # Operatörün manuel geri çağırma (RTB) şalteri
-            "damage": 60,                                    # ihanın vurduğu hasar
-            "ammo": 4,                                       # 4 adet füze taşıyor
-            "last_hit_id": None                              # Son vurduğu hedefin hafıza kaydı
+            "id": i + 1,                                    # burası sayesinde ihalara sırayla 1,2,3 id numaralarını verdik.
+            "x": random.uniform(100, map_w - 100),          # Haritanın tam genişliğine güvenlice yayıl
+            "y": random.uniform(100, map_h - 100),          # Haritanın tam yüksekliğine güvenlice yayıl
+            "battery": 100.0,                               # Başlangıç bataryası %100
+            "force_rtb": False,                             # Operatörün manuel geri çağırma (RTB) şalteri
+            "damage": 60,                                   # ihanın vurduğu hasar
+            "ammo": 4,                                      # 4 adet füze taşıyor
+            "last_hit_id": None                             # Son vurduğu hedefin hafıza kaydı
         })
 
     # 2. HEDEF LİSTESİ
@@ -53,15 +46,15 @@ async def initialize_simulation(scenario_id: int, iha_count: int, target_count: 
             "id": i + 1,
             "x": random.uniform(100, map_w - 100),
             "y": random.uniform(100, map_h - 100),
-            "is_active": True,                       # Hedef aktif mi yoksa vurulmuş mu onu söyler
-            "is_critical": is_critical,              # Kritik hedef olup olmadığı
-            "hp": 100                                # Hedefin dayanıklılık puanı/hedefin canı
+            "is_active": True,                              # Hedef aktif mi yoksa vurulmuş mu onu söyler
+            "is_critical": is_critical,                     # Kritik hedef olup olmadığı
+            "hp": 100                                       # Hedefin dayanıklılık puanı/hedefin canı
         })
 
 
     # RAM de tutulma yeri (veriler oluşturduğumuz dict'te tutuluyor)
     # İHA ve hedef bilgisi içeren listeler tek bir pakette toplanıyor ve diğer senaryolarla karışmaması için üzerine id numarası yazılıyor.
-    state_dict = { # <--- YENİ EKLENDİ (REDIS): active_simulations sözlüğü yerine geçici bir Python sözlüğü oluşturduk.
+    state_dict = { # active_simulations sözlüğü yerine geçici bir Python sözlüğü oluşturduk.
         "scenario_id": scenario_id,
         "is_running": True,
         "map_width": map_w,
@@ -81,11 +74,11 @@ async def initialize_simulation(scenario_id: int, iha_count: int, target_count: 
         }
     }
     
-    await set_sim_state(scenario_id, state_dict) # <--- YENİ EKLENDİ (REDIS): Oluşturulan paketi RAM yerine doğrudan Redis'e yazıyoruz.
+    await set_sim_state(scenario_id, state_dict) # Oluşturulan paketi doğrudan Redis'e yazıyoruz.
     return state_dict # Oluşturduğumuz devasa koordinat paketini gösterir.
 
 
-# 3. ASENKRON SİMÜLASYON DÖNGÜSÜ -------------------------------------------------------------------------------
+# 2. ASENKRON SİMÜLASYON DÖNGÜSÜ -------------------------------------------------------------------------------
 
 async def simulation_loop(scenario_id: int): 
     # state kontrolü, while döngüsünün içine alındı çünkü veri artık RAM'den değil Redis'ten gelecek.
@@ -95,8 +88,8 @@ async def simulation_loop(scenario_id: int):
 
     while True:
         
-        state = await get_sim_state(scenario_id) # Her 0.1 saniyede güncel durumu Redis'ten çekiyoruz.
-        if not state or not state.get("is_running"): # Senaryo yoksa işlemi iptal ediyoruz
+        state = await get_sim_state(scenario_id) # Her 0.1 saniyede istenen senaryonun güncel durumunu Redis'ten çeker.
+        if not state or not state.get("is_running"): # Senaryo yoksa işlemi iptal ederiz
             break
 
         # Tam ortaya üssü kurar
@@ -187,12 +180,12 @@ async def simulation_loop(scenario_id: int):
                 iha["battery"] -= battery_drain  
                 state["metrics"]["total_distance"] += speed
 
-        await set_sim_state(scenario_id, state) # Her adımın sonunda güncel hesaplamayı Redis'e kaydediyoruz.
+        await set_sim_state(scenario_id, state) # Her adımın sonunda güncel hesaplamayı Redis'e kaydeder (redis_client)
         await asyncio.sleep(0.1)   # Simülasyonun 10 FPS çalışmasını sağlar.
         # Mesela 2 yapsaydık; ihalar saniyede 1 kez hareket edeceği için radarda atlayarak ilerlerdi.
         
 
-# 4. ACİL DURUM PROTOKOLLERİ ---------------------------------------------------------------------------------
+# 3. ACİL DURUM PROTOKOLLERİ ---------------------------------------------------------------------------------
 
 # Simülasyonu durdurur
 async def stop_simulation(scenario_id: int) -> dict:

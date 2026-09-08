@@ -10,7 +10,9 @@ from app.routers import ws_router
 # FastAPI Uygulamasını Başlatma
 app = FastAPI(title="İHA Sürü Simülasyonu API")
 
-# --- YENİ EKLENDİ: CORS GÜVENLİK DUVARI İZİNLERİ ---
+# --- CORS GÜVENLİK DUVARI İZİNLERİ ---
+# Tarayıcılar güvenlik gereği, farklı portların birbiriyle konuşmasını engeller, biz bunlara izin veriyoruz.
+# (Radar 5500, backend 8000 portunda).
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # Frontend'in (5500 portu) bağlanmasına izin verir
