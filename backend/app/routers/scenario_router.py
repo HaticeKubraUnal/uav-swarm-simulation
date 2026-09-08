@@ -53,7 +53,7 @@ def create_scenario(scenario: ScenarioCreate, session: Session = Depends(get_ses
     session.commit()
     session.refresh(db_scenario)
     
-    return {"scenario": db_scenario, "message": "Senaryo başarıyla oluşturuldu"}
+    return {"scenario": db_scenario, "message": "Scenario successfully created"}
 
 
 # 2. Kayıtlı Senaryoyu RAM'e Kaydetme ve Motoru Ateşleme
@@ -62,7 +62,7 @@ async def start_scenario(scenario_id: int, db: Session = Depends(get_session), c
     
     scenario = db.get(Scenario, scenario_id) # Veritabanınında kullanıcının verdiği id'deki Scenario'nun bilgilerini "scenario"ya atar.
     if not scenario:
-        raise HTTPException(status_code=404, detail="Senaryo bulunamadı")   # Öyle bir id'de senaryo yoksa hata verir.
+        raise HTTPException(status_code=404, detail="Scenario not found")   # Öyle bir id'de senaryo yoksa hata verir.
 
     # Kullanıcının girdiği bilgileri simulation_service kısmında yazdığımız initialize_simulation fonksiyonuna gönderip bir paket oluşturur.
     initial_state = await initialize_simulation(
@@ -76,7 +76,7 @@ async def start_scenario(scenario_id: int, db: Session = Depends(get_session), c
     # Oluşturulan paketi hareket ettirecek asenkron motoru arka planda başlatır.
     asyncio.create_task(simulation_loop(scenario_id))
 
-    return {"message": f"Senaryo {scenario_id} başlatıldı.", "state": initial_state}
+    return {"message": f"Scenario {scenario_id} started.", "state": initial_state}
 
 
 # 3. Senaryo Durdurma
@@ -84,7 +84,7 @@ async def start_scenario(scenario_id: int, db: Session = Depends(get_session), c
 async def stop_scenario(scenario_id: int, session: Session = Depends(get_session)):
     report_data = await stop_simulation(scenario_id)
     if not report_data:
-        raise HTTPException(status_code=404, detail="Aktif simülasyon bulunamadı.")
+        raise HTTPException(status_code=404, detail="Active simulation not found.")
     
     # YENİ: Raporu veritabanına kaydet
     db_report = MissionReport(**report_data)
@@ -92,7 +92,7 @@ async def stop_scenario(scenario_id: int, session: Session = Depends(get_session
     session.commit()
     session.refresh(db_report)
     
-    return {"message": "Simülasyon durduruldu", "report": db_report}
+    return {"message": "Simulation stopped", "report": db_report}
 
 
 # 4. Kısmi Senaryo Güncelleme
@@ -101,7 +101,7 @@ def update_scenario(scenario_id: int, scenario_in: ScenarioUpdate, db: Session =
     
     scenario = db.get(Scenario, scenario_id)
     if not scenario:
-        raise HTTPException(status_code=404, detail="Güncellenecek senaryo bulunamadı.")
+        raise HTTPException(status_code=404, detail="Scenario to update not found.")
 
     # Pydantic'in sihri: Sadece kullanıcının değiştirdiği verileri al, boşları yoksay
     update_data = scenario_in.model_dump(exclude_unset=True) # .model_dump -> Pydantic kütüphanesinde bir veri modelini Python sözlüğüne dönüştürür. exclude_unset=True -> Kullanıcının doldurmadığı hiçbir değeri bu sözlüğe dahil etme
@@ -114,7 +114,7 @@ def update_scenario(scenario_id: int, scenario_in: ScenarioUpdate, db: Session =
     db.commit()
     db.refresh(scenario)
 
-    return {"message": f"Senaryo {scenario_id} başarıyla güncellendi.", "scenario": scenario}
+    return {"message": f"Scenario {scenario_id} successfully updated.", "scenario": scenario}
 
 
 # 5. Senaryo Silme
@@ -123,7 +123,7 @@ async def delete_scenario(scenario_id: int, session: Session = Depends(get_sessi
     # 1. Önce silinecek senaryoyu bul
     scenario = session.get(Scenario, scenario_id)
     if not scenario:
-        raise HTTPException(status_code=404, detail="Senaryo bulunamadı")
+        raise HTTPException(status_code=404, detail="Scenario not found")
     
     # <--- YENİ EKLENDİ (REDIS): Redis'ten de silmesi için delete_simulation_state eklendi
     await delete_simulation_state(scenario_id)
@@ -136,7 +136,7 @@ async def delete_scenario(scenario_id: int, session: Session = Depends(get_sessi
     session.delete(scenario)
     session.commit()
     
-    return {"message": f"Senaryo {scenario_id} ve ona bağlı raporlar tamamen silindi."}
+    return {"message": f"Scenario {scenario_id} and associated reports completely deleted."}
 
 
 
@@ -147,7 +147,7 @@ async def delete_scenario(scenario_id: int, session: Session = Depends(get_sessi
 async def get_live_state(scenario_id: int, current_user: dict = Depends(get_current_user)):
     state = await get_sim_state(scenario_id)
     if not state:
-        raise HTTPException(status_code=404, detail="Simülasyon aktif değil veya Redis'te bulunamadı.")
+        raise HTTPException(status_code=404, detail="Simulation is not active or not found in Redis.")
     return state
 
 
@@ -156,8 +156,8 @@ async def get_live_state(scenario_id: int, current_user: dict = Depends(get_curr
 async def abort_mission(scenario_id: int, iha_id: int, current_user: dict = Depends(get_current_user)):
     success = await force_iha_rtb(scenario_id, iha_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Simülasyon veya belirtilen İHA bulunamadı.")
-    return {"message": f"İHA {iha_id} için görev iptal edildi, üsse dönüyor."}
+        raise HTTPException(status_code=404, detail="Simulation or specified UAV not found.")
+    return {"message": f"Mission aborted for UAV {iha_id}, returning to base."}
 
 
 # 8. Canlı Uçuşta İHA Düşürme (Kaza/Vurulma)
@@ -165,8 +165,8 @@ async def abort_mission(scenario_id: int, iha_id: int, current_user: dict = Depe
 async def crash_iha(scenario_id: int, iha_id: int, current_user: dict = Depends(get_current_user)):
     success = await drop_iha_from_simulation(scenario_id, iha_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Simülasyon veya belirtilen İHA bulunamadı.")
-    return {"message": f"İHA {iha_id} vuruldu/düştü ve radardan silindi."}
+        raise HTTPException(status_code=404, detail="Simulation or specified UAV not found.")
+    return {"message": f"UAV {iha_id} was hit/crashed and removed from radar."}
 
 
 # 9. Görev Raporlarını Getir
@@ -179,7 +179,7 @@ def get_scenario_report(scenario_id: int, db: Session = Depends(get_session), cu
     reports = db.exec(statement).all()
     
     if not reports:
-        raise HTTPException(status_code=404, detail="Bu senaryoya ait bir görev raporu bulunamadı.")
+        raise HTTPException(status_code=404, detail="No mission report found for this scenario.")
         
     return reports
 
@@ -190,9 +190,9 @@ def delete_report(report_id: int, db: Session = Depends(get_session), current_us
     # Raporu ID'sine göre bul
     report = db.get(MissionReport, report_id)
     if not report:
-        raise HTTPException(status_code=404, detail="Silinecek rapor bulunamadı.")
+        raise HTTPException(status_code=404, detail="Report to delete not found.")
     
     db.delete(report)
     db.commit()
     
-    return {"message": f"Kayıt #{report_id} başarıyla silindi."}
+    return {"message": f"Record #{report_id} successfully deleted."}

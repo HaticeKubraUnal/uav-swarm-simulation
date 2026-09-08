@@ -35,7 +35,7 @@ async def radar_endpoint(websocket: WebSocket):
             
             # Aktif paket varsa
             if live_state:
-                await websocket.send_json(live_state)       # Bu İHA bilgileri arayüzde uçakların ekranda milisaniyelik bir tepkiyle hareket etmesini sağlar.
+                await websocket.send_json(live_state)       # Bu İHA bilgilerini arayüzde uçakların ekranda milisaniyelik bir tepkiyle hareket etmesini sağlar.
                 # await -> radar bulduğu simülasyonun bilgilerini tarayıcıya yollarken sunucunun donmasını engeller.
 
             # Aktif paket yoksa
@@ -48,5 +48,5 @@ async def radar_endpoint(websocket: WebSocket):
 
     # Eğer radar ekranını açan kullanıcı sekmeyi kapatırsa veya interneti koparsa, sistem çökmez. Hata verir.        
     except WebSocketDisconnect:
-        print("Taktiksel terminal bağlantısı kesildi.")
+        print("Tactical terminal disconnected.")
         
