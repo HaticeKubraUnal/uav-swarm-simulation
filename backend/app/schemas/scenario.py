@@ -8,7 +8,7 @@ class ScenarioCreate(BaseModel):
     target_count: int
     map_width: float
     map_height: float
-    creator_username: str = "Sistem"
+    creator_username: str = "System"
 
 # Güncelleme Şeması (PATCH)
 class ScenarioUpdate(BaseModel):

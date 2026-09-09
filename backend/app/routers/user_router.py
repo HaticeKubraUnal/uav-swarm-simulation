@@ -26,17 +26,17 @@ def register_user(new_user: UserCreate):
         if existing_user:
             raise HTTPException(status_code=400, detail="Username already registered")
             
-        # 2. GÜVENLİK DUVARI: Şifre en az 6 karakter mi? 
+        # 2. GÜVENLİK DUVARI: Şifre en az 6 karakter mi? Kontrol eder. 
         if len(new_user.password) < 6:
             raise HTTPException(status_code=400, detail="Password must be at least 6 characters long")
         
-        # Gelen basit şifreyi şifreler
+        # Gelen basit şifreyi hashler
         hashed_password = get_password_hash(new_user.password)
         
-        # SQLModel tablosuna yeni kullanıcının hashlenmiş şifresini yazıyoruz.
+        # SQLModel tablosuna yeni kullanıcının hashlenmiş şifresini yazarız
         db_user = User(username=new_user.username, hashed_password=hashed_password)
         
-        # Veritabanına kaydediyoruz
+        # Veritabanına kaydederiz
         session.add(db_user)
         session.commit()
         
@@ -76,7 +76,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends()):   # İçeri girmek 
 @router.get("/me")
 def get_my_profile(token: str = Depends(oauth2_scheme)):    # Depends(oauth2_scheme) -> "Kapıda dur, token yoksa içeri alma
     return {
-        "message": "Tebrikler! Gizli odaya girmeyi başardın.", 
+        "message": "Congratulations! You have successfully entered the secret room.", 
         "your_token": token
     }
 

@@ -28,8 +28,8 @@ async def initialize_simulation(scenario_id: int, iha_count: int, target_count: 
     for i in range(iha_count):   # Mesela iha_count 3 gelirse döngü 0,1,2 için 3 defa çalışır.
         ihalar.append({          # Her yeni döngüde yeni İHA verisini alıp listemizin en sonuna yazar.
             "id": i + 1,                                    # burası sayesinde ihalara sırayla 1,2,3 id numaralarını verdik.
-            "x": random.uniform(100, map_w - 100),          # Haritanın tam genişliğine güvenlice yayıl
-            "y": random.uniform(100, map_h - 100),          # Haritanın tam yüksekliğine güvenlice yayıl
+            "x": random.uniform(100, map_w - 100),          # Harita eninde rastgele yerleşir
+            "y": random.uniform(100, map_h - 100),          # Harita boyunda rastgele yerleşir
             "battery": 100.0,                               # Başlangıç bataryası %100
             "force_rtb": False,                             # Operatörün manuel geri çağırma (RTB) şalteri
             "damage": 60,                                   # ihanın vurduğu hasar
@@ -40,7 +40,7 @@ async def initialize_simulation(scenario_id: int, iha_count: int, target_count: 
     # 2. HEDEF LİSTESİ
     targets = []
     for i in range(target_count):
-        is_critical = random.choices([True, False], weights=[20, 80])[0] # %20 ihtimalle kritik hedef oluyor.
+        is_critical = random.choices([True, False], weights=[20, 80])[0]    # %20 ihtimalle kritik hedef oluyor.
         
         targets.append({
             "id": i + 1,
@@ -74,14 +74,13 @@ async def initialize_simulation(scenario_id: int, iha_count: int, target_count: 
         }
     }
     
-    await set_sim_state(scenario_id, state_dict) # Oluşturulan paketi doğrudan Redis'e yazıyoruz.
-    return state_dict # Oluşturduğumuz devasa koordinat paketini gösterir.
+    await set_sim_state(scenario_id, state_dict)    # Oluşturulan paketi doğrudan Redis'e yazıyoruz.
+    return state_dict                               # Oluşturduğumuz devasa koordinat paketini gösterir.
 
 
 # 2. ASENKRON SİMÜLASYON DÖNGÜSÜ -------------------------------------------------------------------------------
 
-async def simulation_loop(scenario_id: int): 
-    # state kontrolü, while döngüsünün içine alındı çünkü veri artık RAM'den değil Redis'ten gelecek.
+async def simulation_loop(scenario_id: int):
 
     speed = 15.0          # FPS=10 -> Motor 1 saniyede 10 defa çalışır demek. speed=15.0 -> o 10 kareden bir tanesinde attığı adımın büyüklüğüdür.
     battery_drain = 0.5   # Her adımda bataryası 0.5 azalır.
@@ -99,7 +98,6 @@ async def simulation_loop(scenario_id: int):
         # for dögüsüyle bir ihanın başına gelebilecek tüm durumları değerlendiriyoruz
         for iha in state["ihalar"][:]:    # [:] ile listenin bir kopyası üzerinde geziyoruz, böylece asıl listemiz bozulmuyor.
 
-
             # 1. Bataryası biten İHA için "Son Dalış" veya "Kendini İmha (Zeroize)" Protokolü
             if iha["battery"] <= 0:
 
@@ -112,11 +110,11 @@ async def simulation_loop(scenario_id: int):
                     if distance <= 50.0 and closest_target["is_active"]:
                         closest_target["hp"] -= iha["damage"]
 
-                        if closest_target["hp"] <= 0:               # Uçağın düşmesiyle hedefin canını kontrol eder.
-                            closest_target["is_active"] = False     # Hedef yok olmuşsa pasif duruma getirir.
-                            state["metrics"]["destroyed_targets"] += 1 # Yok Edilen Hedefler" sayacını 1 artırır
+                        if closest_target["hp"] <= 0:                   # Uçağın düşmesiyle hedefin canını kontrol eder.
+                            closest_target["is_active"] = False         # Hedef yok olmuşsa pasif duruma getirir.
+                            state["metrics"]["destroyed_targets"] += 1  # Yok Edilen Hedefler" sayacını 1 artırır
                 
-                # Düşman eline geçmemesi için İHA'yı radardan siler ve bu ihanın döngüsünü bitirir
+                # Düşen İHA'yı radardan siler ve bu ihanın döngüsünü bitirir
                 state["ihalar"].remove(iha)             # Böylece döngü tekrar başladığında bu iha listemizden silinmiş olur.
                 state["metrics"]["crashed_uavs"] += 1   # Düşen İHA sayacı artar
                 continue 
@@ -127,8 +125,8 @@ async def simulation_loop(scenario_id: int):
 
             active_targets = []
             for t in state["targets"]:       
-                if t["is_active"] == True and t["id"] != iha.get("last_hit_id"): # Hedef aktifse VE az önce vurduğu hedefin aynısı değilse (ihanın aynı hedefe geri dönmesi verimsiz olur)
-                    active_targets.append(t) # Yeni aktif hedefler listemize eklenir
+                if t["is_active"] == True and t["id"] != iha.get("last_hit_id"):    # Hedef aktifse VE az önce vurduğu hedefin aynısı değilse (ihanın aynı hedefe geri dönmesi verimsiz olur)
+                    active_targets.append(t)                                        # Yeni aktif hedefler listemize eklenir
 
 
             # 2. KAMİKAZE (HVT) VE ÜSSE DÖNÜŞ (RTB) KARAR MEKANİZMASI
@@ -177,19 +175,22 @@ async def simulation_loop(scenario_id: int):
                 dy = target["y"] - iha["y"]
                 iha["x"] += (dx / distance) * speed
                 iha["y"] += (dy / distance) * speed
-                iha["battery"] -= battery_drain  
+                iha["battery"] -= battery_drain
                 state["metrics"]["total_distance"] += speed
 
-        await set_sim_state(scenario_id, state) # Her adımın sonunda güncel hesaplamayı Redis'e kaydeder (redis_client)
-        await asyncio.sleep(0.1)   # Simülasyonun 10 FPS çalışmasını sağlar.
-        # Mesela 2 yapsaydık; ihalar saniyede 1 kez hareket edeceği için radarda atlayarak ilerlerdi.
+        await set_sim_state(scenario_id, state)     # Her adımın sonunda güncel hesaplamayı Redis'e kaydeder (redis_client)
+        await asyncio.sleep(0.1)                    # Simülasyonun 10 FPS çalışmasını sağlar.
+        # Mesela 2.0 yapsaydık; ihalar saniyede 1 kez hareket edeceği için radarda atlayarak ilerlerdi.
         
 
 # 3. ACİL DURUM PROTOKOLLERİ ---------------------------------------------------------------------------------
 
 # Simülasyonu durdurur
 async def stop_simulation(scenario_id: int) -> dict:
-    state = await get_sim_state(scenario_id)            # RAM yerine Redis'ten okur
+    # await -> Redis veriyi bulup getirene kadar sen bu satırda bekletir. Ama bu sırada bütün sunucuyu felç etmez, diğer operatörlerin API isteklerine cevap verir.
+    # Eğer await yazmasaydık, Python Redis'in işini bitirmesini bir milisaniye bile beklemeden yıldırım hızıyla bir alt satıra atlardı.
+    # state değişkeninin içine de gerçek uçuş verisi kopyalanamazdı.
+    state = await get_sim_state(scenario_id)
 
     if state and state.get("is_running"):               # Simülasyon varsa ve aktifse girer
         state["is_running"] = False                     # Durdurur
@@ -205,9 +206,9 @@ async def stop_simulation(scenario_id: int) -> dict:
         return {
             "scenario_id": scenario_id,
             "destroyed_targets": metrics["destroyed_targets"],
-            "remaining_targets": remaining_targets, 
+            "remaining_targets": remaining_targets,
             "crashed_uavs": metrics["crashed_uavs"],
-            "rtb_uavs": metrics["rtb_uavs"],       
+            "rtb_uavs": metrics["rtb_uavs"],
             "total_ammo_used": metrics["total_ammo_used"],
             "total_distance": round(metrics["total_distance"], 2),
             "mission_duration_seconds": round(duration, 2),
@@ -253,4 +254,4 @@ async def force_iha_rtb(scenario_id: int, iha_id: int) -> bool:   # Üsttekinin 
                 state["metrics"]["rtb_uavs"] += 1           # Üsse dönen iha sayısı 1 artar.
                 await set_sim_state(scenario_id, state)     # Geri çağırma olayını Redis'e kaydet
             return True                                     # İstenen iha bulunup üsse döndüğü için True döner.
-    return False         # İstenen id'de bir iha bulunamadıysa False döner.
+    return False                                            # İstenen id'de bir iha bulunamadıysa False döner.

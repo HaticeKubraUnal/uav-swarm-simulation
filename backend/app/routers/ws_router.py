@@ -18,10 +18,11 @@ async def radar_endpoint(websocket: WebSocket):
         while True:   # İletişim kopana kadar döngü devam eder.
             live_state = None
             
+            # .keys() -> Redis'in yerleşik arama motorudur
             # Redis'ten hafızandaki başlığı sim_state: ile başlayan tüm (*) kayıtların listesini getir
             # Mesela aynı anda birden fazla senaryo başlatıldığında keys bunu Python listesi olarak kaydeder
             # ["sim_state:1", "sim_state:2", "sim_state:3"]
-            keys = await redis_client.keys("sim_state:*")    # .keys() -> Redis'in yerleşik arama motorudur
+            keys = await redis_client.keys("sim_state:*")    
             
             # Sunucu elindeki listeye bakar ve tek tek dolaşır.
             for key in keys:
@@ -29,7 +30,7 @@ async def radar_endpoint(websocket: WebSocket):
                 if data:
                     state = json.loads(data)                # Redis sadece string saklayabilir ve sunucu bunu alıp Python'un içini okuyabileceği bir dict'e dönüştürür.
                     if state.get("is_running") == True:     # Aktif mi diye bakar
-                        live_state = state                  # # live_state -> İHA'ları, hedefleri ve batarya gibi metrikleri içeren pakettir. -> Her senaryo için oluşturur.
+                        live_state = state                  # live_state -> İHA'ları, hedefleri ve batarya gibi metrikleri içeren pakettir. -> Her senaryo için oluşturur.
                         break
                 # Bulamazsa buradan None döner
             
