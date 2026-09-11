@@ -93,13 +93,22 @@ docker-compose up -d --build
 The simulation engine (`simulation_service.py`) calculates motion using discrete kinematic updates. During each iteration of the asynchronous event loop ($\Delta t$), the agent updates its spatial state toward assigned target coordinates.
 
 **1. Dynamic Euclidean Distance:**
-$$d = \sqrt{(x_{\text{target}} - x_{\text{uav}})^2 + (y_{\text{target}} - y_{\text{uav}})^2}$$
+
+$$
+d = \sqrt{(x_{\text{target}} - x_{\text{uav}})^2 + (y_{\text{target}} - y_{\text{uav}})^2}
+$$
 
 **2. Normalized Unit Directional Vector:**
-$$\hat{u} = \frac{\vec{P}_{\text{target}} - \vec{P}_{\text{uav}}}{\|\vec{P}_{\text{target}} - \vec{P}_{\text{uav}}\|}$$
+
+$$
+\hat{u} = \frac{\vec{P}_{\text{target}} - \vec{P}_{\text{uav}}}{\|\vec{P}_{\text{target}} - \vec{P}_{\text{uav}}\|}
+$$
 
 **3. Spatial Position Update:**
-$$\vec{P}(t + \Delta t) = \vec{P}(t) + \hat{u} \cdot v \cdot \Delta t$$
+
+$$
+\vec{P}(t + \Delta t) = \vec{P}(t) + \hat{u} \cdot v \cdot \Delta t
+$$
 
 Where:
 * $\vec{P} = (x, y)$ represents the spatial position vector of the vehicle.
