@@ -138,8 +138,18 @@ async def simulation_loop(scenario_id: int):
             else:
                 nearest_target = min(active_targets, key=lambda t: calculate_distance(iha["x"], iha["y"], t["x"], t["y"]))
 
-                # Eğer bu acil durumlardan biri gerçekleşirse uçak hedefini üs olarak günceller
-                if iha["ammo"] <= 0 or iha["force_rtb"] or (iha["battery"] <= (required_battery + 2.0) and not nearest_target.get("is_critical")):
+                no_ammo = iha["ammo"] <= 0
+                forced_rtb = iha["force_rtb"]
+                critical_battery = iha["battery"] <= (required_battery + 2.0)
+                critical_target = nearest_target.get("is_critical")
+
+                should_return_to_base = (
+                    no_ammo 
+                    or forced_rtb
+                    or (critical_battery and not critical_target)
+                    )
+
+                if should_return_to_base:
                     target = {"x": base_x, "y": base_y, "is_base": True}
 
                 # Hiçbiri gerçekleşmediyse en yakına gider
