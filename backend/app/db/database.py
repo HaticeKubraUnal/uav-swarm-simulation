@@ -6,10 +6,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # .env dosyasindan DATABASE_URL'i ceker. Eger bulamazsa varsayilan adresi kullanir
-DATABASE_URL = os.getenv(
-    "DATABASE_URL", 
-    "postgresql://postgres:staj123@localhost:5432/iha_db"
-)
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL environment variable is not set.")
 
 # PostgreSQL motorunu olusturur. echo=True terminalde SQL sorgularini gormemizi saglar
 engine = create_engine(DATABASE_URL, echo=True)

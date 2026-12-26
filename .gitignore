@@ -1,0 +1,22 @@
+# Editor / IDE
+.vscode/
+.idea/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python & Local DB
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*.db
+database.db
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
